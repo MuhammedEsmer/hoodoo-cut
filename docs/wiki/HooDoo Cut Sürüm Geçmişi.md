@@ -9,7 +9,7 @@ sources:
   - com.hoodoocut.bulk/manifest.json
   - README.md
 created: 2026-10-11
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 # HooDoo Cut Sürüm Geçmişi
@@ -24,6 +24,7 @@ commit'te toplandı: `85002f9` (2026-10-11).
 
 | Tarih | CEP | UXP motor | Commit | Özet |
 |---|---|---|---|---|
+| 2026-11-30 | 0.9.9.8 | 0.9.9 | `4cb2b64` | **Ayrı Nefes modu** (Mod → Nefes: Nefesleri Bul → Nefesleri Kıs); sessizlik kesmedeki "Nefesler" seçimi kaldırıldı. Arama yardımcı süreçte (`client/py/breath.py`, yerel onnxruntime, tüm çekirdekler), yoksa panel içi WASM. Kullanıcının projesinde canlı: 59 dk 45 sn, 219 nefes, arama 15.5 sn, 12 dB kısma 4.4 sn. Paket `HooDooCut-Kurulum-v0.9.9.8.zip` (15.2 MB, SHA-256 `6CD67142…DA882AE7`). Release yok |
 | 2026-11-24 | 0.9.9.7 | 0.9.9 | `ec50f36` | **Nefesler: Kıs** — Kes'te analiz sesi track'lerinde nefese ses seviyesi anahtar kareleri (6 / 12 / 20 dB ya da tam sessiz, varsayılan tam sessiz; 20 ms geçiş, mevcut otomasyona göreli). "Nefesleri işaretle" kutusu "Nefesler: Dokunma / İşaretle / Kıs" seçimine dönüştü. "Sil" kullanıcı kararıyla kaldırıldı. Canlı: 2 dk parçada 9 nefes susturuldu, razor + boşluk kapatma sonrası kareler yerinde, yeniden aramada 9 → 1. Paket `HooDooCut-Kurulum-v0.9.9.7.zip` (15.2 MB, SHA-256 `9938EB2A…4CE98488`). Release yok |
 | 2026-11-24 | 0.9.9.6 | 0.9.9 | `f72cdba` | **Nefesleri işaretle** (isteğe bağlı): analizden sonra Respiro-en modeli (MIT, panelde ONNX Runtime Web WASM) nefesleri bulur, `HooDoo nefes` marker'ı koyar, kesmez. Kullanıcı dinleme kontrolü 40/40. Canlı: 57 dk ses, 265 nefes, 55 sn, çökme yok. Paket `HooDooCut-Kurulum-v0.9.9.6.zip` (15.2 MB, SHA-256 `FACDF0D1…5498D0284`; model + wasm ile ~14 MB büyüdü). Release yok |
 | 2026-10-16 | 0.9.9.5 | 0.9.9 | `7ffe894` | **Güçlü geç notalar ritim noktasına** (kayan synth lead: Basic Pitch nota başını 40–100 ms geç buluyordu), piyano kanalı eşiği 0.4 → 0.3. Canlı HDsky (Sky High 46. saniyeden): ilk tık riff başında, Beat This'e medyan 5.6 ms. Paket `HooDooCut-Kurulum-v0.9.9.5.zip` (SHA-256 `7D1F1804…06A42023`). Release yok |
