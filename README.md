@@ -55,6 +55,13 @@ içindeki Node.js ile yapılır.
   Bölge bölge farklı şablon: bölgeyi seç → şablon → analiz → kes, tekrarla.
 - **Parçalı işleme:** uzun videolarda Premiere kilitlenmez; butonda canlı
   ilerleme görünür. Razor, kalibre edilmiş SMPTE timecode hesabıyla hızlandırılır.
+- **Hızlı motor (0.9.9.9):** Silme motoru → *Hızlı (yeni sequence)*. Razor kullanmaz:
+  sequence'in XML'i alınır, klipler panelde kesim sınırlarında bölünür
+  ([xmlcut.js](com.hoodoocut/client/js/xmlcut.js)) ve kesilmiş hali yeni bir sequence olarak
+  içe aktarılır. Asıl sequence değişmez. Razor'un süresi klip sayısıyla büyüdüğü için uzun
+  videolarda fark büyük (60 dk, 380 kesim: dakikalar yerine ~3 sn). Yalnız "sil" modlarında;
+  geçiş, iç içe sequence ve hızı değişmiş klipte Toplu/Klasik kullanılır. Ayrıntı:
+  [docs/reports/2026-11-30-razor-olcum.md](docs/reports/2026-11-30-razor-olcum.md).
 
 ## Kurulum (geliştirme)
 

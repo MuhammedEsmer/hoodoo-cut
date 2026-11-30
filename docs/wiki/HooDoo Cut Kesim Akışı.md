@@ -40,6 +40,25 @@ ilerleme görünür. Sıra:
    Not: kompaksiyon sırasında linkli klipler geçici olarak senkron dışı
    görünür (kırmızı +N işaretleri); partner taşınınca düzelir.
 
+## Hızlı motor (0.9.9.9): yeni sequence, razor yok
+
+Silme motoru **Hızlı (yeni sequence)** seçilirse yukarıdaki 2–6. adımlar yerine:
+
+1. `ACS_beginEdit` plan kimliğini ve kilitleri doğrular; `ACS_exportSeqXml` sequence'i Final Cut Pro XML olarak yazar (`exportAsFinalCutProXML`).
+2. Panel XML'i dönüştürür (`client/js/xmlcut.js`, `cutSequenceXml`):
+   - Her track'te klipler kesim karelerinde bölünür; kesilen aralıktaki parçalar atılır.
+   - "Sil ve boşlukları kapat"ta parçalar, marker'lar ve süre geri kaydırılır.
+   - Kaynak in/out ve `pproTicks` klibin kendi kare hızına göre hesaplanır.
+   - Linkler aynı korunan aralıktaki parçaya yeniden bağlanır; medya tanımı ilk kullanılan parçaya taşınır.
+   - Efekt ve anahtar kareler parçalara aynen kopyalanır (XML'de anahtar kare zamanı kaynak karesindedir).
+3. `ACS_importSeqXml` sonucu proje panelindeki "HooDoo Cut" klasörüne içe aktarır ve yeni sequence'i ("<ad> kesilmiş") açar.
+
+- **Asıl sequence değişmez**; yedek adımı yoktur.
+- **Yalnız "sil" modlarında** çalışır; Sustur ve Sadece kes normal yoldan gider.
+- **Reddedilenler** (hata verir, hiçbir şey değişmez): geçiş (transition) içeren track, iç içe sequence, bölünmesi gereken hızı değiştirilmiş klip.
+- **Bilinen yan etki:** Her çalıştırma proje paneline medyanın bir kopyasını ekler. XML'in taşımadığı efektler yeni sequence'te olmaz (ölçülmedi).
+- **Neden:** QE razor'un süresi sequence'teki klip sayısıyla doğrusal büyür, toplam süre kesik sayısının karesiyle. Ölçüm: [[reports/2026-11-30-razor-olcum|razor ölçümü]].
+
 ## Kararlar
 
 - **QE `Empty.remove` terk edildi** — "Unknown error" veriyordu; resmi API kompaksiyonu kullanılır.

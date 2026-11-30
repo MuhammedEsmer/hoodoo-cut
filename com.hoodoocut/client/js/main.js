@@ -29,7 +29,7 @@
         'C:\\Program Files\\Adobe\\Adobe Media Encoder 2026\\MediaIO\\systempresets\\3F3F3F3F_57415645\\Waveform Audio 48kHz 16-bit.epr'
     ];
 
-    var ACS_VERSION = '0.9.9.8'; // manifest.xml ile ayni
+    var ACS_VERSION = '0.9.9.9'; // manifest.xml ile ayni
     var bulkBridge = null;
 
     var $ = function (id) { return document.getElementById(id); };
@@ -1118,6 +1118,7 @@
 
         var manage = getManageMode();
         var useBulk = manage.indexOf('remove_') === 0 && $('deleteEngine').value === 'bulk';
+        var useFast = manage.indexOf('remove_') === 0 && $('deleteEngine').value === 'fast';
         var btn = $('btnCut');
         state.busy = true;
         $('btnAnalyze').disabled = true;
@@ -1378,6 +1379,60 @@
             backupStep();
             });
         }
+
+        /* Hızlı (yeni sequence): razor yok. Sequence XML'i alınır, panelde kesilir (xmlcut.js), yeni
+         * sequence olarak içe aktarılır. Asıl sequence değişmez, bu yüzden yedek de gerekmez. QE razor
+         * klip sayısıyla yavaşladığı için uzun videolarda dakikalar yerine saniyeler sürer. */
+        function fastCut() {
+            var stamp = Date.now() + '_' + Math.random().toString(36).slice(2);
+            var inXml = path.join(os.tmpdir(), 'hoodoo_seq_' + stamp + '.xml');
+            var outXml = path.join(os.tmpdir(), 'hoodoo_cut_' + stamp + '.xml');
+            function cleanup() {
+                [inXml, outXml].forEach(function (f) { try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch (e) {} });
+            }
+            function fail(msg) { cleanup(); cutFailed(msg); }
+            btn.textContent = '⏳ Sequence okunuyor…';
+            evalJsx('ACS_beginEdit("' + jsxEscape(state.planContext) + '", "' + manage + '")', function (res) {
+                if (res.split('|')[0] !== 'OK') { fail(res.split('|').slice(1).join('|')); return; }
+                evalJsx('ACS_exportSeqXml("' + jsxEscape(inXml) + '")', function (r1) {
+                    evalJsx('ACS_endEdit()', function () {});
+                    var p1 = r1.split('|'), made;
+                    if (p1[0] !== 'OK') { fail('sequence okunamadı: ' + p1.slice(1).join('|')); return; }
+                    var tExport = phaseElapsed();
+                    try {
+                        var uuid = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () {
+                            return Math.floor(Math.random() * 16).toString(16);
+                        });
+                        made = ACSXmlCut.cutSequenceXml(fs.readFileSync(inXml, 'utf8'), cuts, { fps: state.fps,
+                            ripple: manage === 'remove_close', name: decodeURIComponent(p1[1]) + ' kesilmiş', uuid: uuid });
+                        fs.writeFileSync(outXml, made.xml);
+                    } catch (e) { fail(e && e.message ? e.message : String(e)); return; }
+                    log('Yeni sequence hazırlandı: ' + made.clipsBefore + ' klip → ' + made.clipsAfter + ' parça (okuma ' +
+                        tExport + ', bölme ' + phaseElapsed() + ')');
+                    btn.textContent = '⏳ Yeni sequence kuruluyor…';
+                    evalJsx('ACS_importSeqXml("' + jsxEscape(outXml) + '")', function (r2) {
+                        var p2 = r2.split('|');
+                        if (p2[0] !== 'OK') { fail('yeni sequence kurulamadı: ' + p2.slice(1).join('|')); return; }
+                        cleanup();
+                        state.busy = false;
+                        state.lastCuts = null;
+                        state.planContext = null;
+                        $('btnAnalyze').disabled = false;
+                        btn.disabled = false;
+                        btn.style.display = 'none';
+                        $('manageRow').style.display = 'none';
+                        $('backupRow').style.display = 'none';
+                        var name = decodeURIComponent(p2[1]), elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+                        log('İşlem tamamlandı: yeni sequence "' + name + '" (' + p2[2] + ' klip, ' + fmtSec(parseFloat(p2[3])) +
+                            ') | içe aktarma ' + phaseElapsed() + ' | süre=' + elapsed + 'sn');
+                        showResult(true, 'İşlem tamamlandı ✓ (' + MANAGE_LABELS[manage] + ', hızlı)<br>Yeni sequence: <b>' +
+                            name.replace(/</g, '&lt;') + '</b> — ' + cuts.length + ' aralık kesildi, ' + elapsed + ' sn' +
+                            '<br><i>Asıl sequence değişmedi. Yeni sequence ve medya kopyası Project panelinde "HooDoo Cut" klasöründe.</i>');
+                    });
+                });
+            });
+        }
+        if (useFast) { fastCut(); return; }
         if (useBulk) {
             if (!bulkBridge || !bulkBridge.ready()) {
                 cutFailed('Toplu motor bağlı değil. Plugins menüsünden HooDoo Cut Toplu Motor panelini açın.');

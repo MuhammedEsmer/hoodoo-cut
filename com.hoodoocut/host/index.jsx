@@ -1039,6 +1039,47 @@ function ACS_backupSequence() {
     }
 }
 
+/* ---- "Hizli (yeni sequence)" motoru ----
+ * Aktif sequence Final Cut Pro XML olarak yazilir; panel (client/js/xmlcut.js) klipleri kesim
+ * sinirlarinda bolup sessiz parcalari atar; sonuc "HooDoo Cut" klasorune yeni sequence olarak ice
+ * aktarilir ve acilir. Asil sequence degismez. */
+function ACS_exportSeqXml(outPath) {
+    try {
+        ACS_checkEditSequence();
+        var seq = app.project.activeSequence;
+        if (!seq) return 'ERR|Aktif sequence yok';
+        var f = new File(outPath);
+        if (f.exists) f.remove();
+        seq.exportAsFinalCutProXML(outPath, 1);
+        f = new File(outPath);
+        if (!f.exists || f.length < 100) return 'ERR|Sequence XML yazilamadi';
+        return 'OK|' + encodeURIComponent(seq.name);
+    } catch (e) { return 'ERR|' + e.toString(); }
+}
+
+function ACS_importSeqXml(xmlPath) {
+    try {
+        var root = app.project.rootItem, bin = null, i, known = {};
+        for (i = 0; i < root.children.numItems; i++) {
+            if (root.children[i].type === ProjectItemType.BIN && root.children[i].name === 'HooDoo Cut') bin = root.children[i];
+        }
+        if (!bin) bin = root.createBin('HooDoo Cut');
+        if (!bin) return 'ERR|HooDoo Cut klasoru olusturulamadi';
+        var seqs = app.project.sequences;
+        for (i = 0; i < seqs.numSequences; i++) known[seqs[i].sequenceID] = true;
+        if (!app.project.importFiles([xmlPath], true, bin, false)) return 'ERR|XML ice aktarilamadi';
+        var made = null;
+        seqs = app.project.sequences;
+        for (i = 0; i < seqs.numSequences; i++) if (!known[seqs[i].sequenceID]) made = seqs[i];
+        if (!made) return 'ERR|Yeni sequence bulunamadi';
+        app.project.openSequence(made.sequenceID);
+        var clips = 0;
+        for (i = 0; i < made.videoTracks.numTracks; i++) clips += made.videoTracks[i].clips.numItems;
+        for (i = 0; i < made.audioTracks.numTracks; i++) clips += made.audioTracks[i].clips.numItems;
+        return 'OK|' + encodeURIComponent(made.name) + '|' + clips + '|' + (parseFloat(made.end) / ACS_TICKS_PER_SECOND);
+    } catch (e) { return 'ERR|' + e.toString(); }
+}
+
 /* ---- Faz 3: Bosluk kapatma (parcali, SONDAN BASA) ----
  * Ripple delete tum timeline'i kaydirir; bu yuzden panel partileri kesinlikle
  * sondan basa gondermeli (bu fonksiyon da kendi icinde sondan basa isler).

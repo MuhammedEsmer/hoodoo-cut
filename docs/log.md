@@ -11,6 +11,19 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-11-30 — Hızlı kesim motoru: yeni sequence, razor yok (CEP 0.9.9.9)
+
+- Kullanıcının onayıyla test projesinde ("HooDoo hız test", `ep6.mp4`) razor ölçüldü: [[reports/2026-11-30-razor-olcum|rapor]].
+  - Maliyet sequence'teki klip sayısıyla doğrusal (42 klipte 12–25 ms, 1100 klipte ~270 ms/kesik); uzunluk ve timeline yakınlaştırma etkisiz.
+  - FCP XML ile 3700 kliplik sequence 1.7 sn'de yazılıp 4.7 sn'de içe aktarıldı.
+- Kullanıcı "Hızlı (yeni sequence)" motorunu onayladı; varsayılan Toplu kaldı.
+- Eklendi: `client/js/xmlcut.js` (XML ağacı + `cutSequenceXml`), `ACS_exportSeqXml` / `ACS_importSeqXml`, panelde motor seçeneği ve açıklaması.
+- Canlı (60 dk, 380 kesim): Hızlı 3.4 sn (boşluk kalsın) / 3.6 sn (kapat); Klasik aynı iş 239.3 sn. Bilinen kesim listesine göre kare kare doğru.
+- Yan bulgu: Klasik razor üç sınırın ikisinde hesaplanan kareden 1–2 kare sapmış; araştırılmadı ([[HooDoo Cut Bilinen Sınırlar]]).
+- Test sırasında etkin sequence değişince ölçümün bir kısmı bozuldu; betikler artık sequence adını doğruluyor.
+- `%TEMP%`'te eski analizlerden kalan 1.2 GB WAV silindi.
+- Testler 162 PASS (yeni `tools/test-xmlcut.js`: 7; panel: 3 hızlı motor testi). Kullanıcının gerçek projesinde henüz denenmedi.
+
 ## 2026-11-30 — Nefes modu kullanıcının projesinde doğrulandı; uzun video hız analizi
 
 - Kullanıcının günlüğü ("Contained Opolis EP 6", sequence `ep6`, 59 dk 45 sn, yalnız A1):

@@ -35,7 +35,8 @@ function panel(responses = {}, manage = 'remove_keep', workMode = 'silence') {
     const context = vm.createContext({ CSInterface, SystemPath: { EXTENSION: 'extension' }, require,
         document, setTimeout: (fn, ms) => { timers.push({ fn, ms }); }, clearTimeout() {},
         Date, console, ACSAnalyzer: require('../com.hoodoocut/client/js/analyzer'),
-        ACSTickPlan: require('../com.hoodoocut/client/js/tickplan') });
+        ACSTickPlan: require('../com.hoodoocut/client/js/tickplan'),
+        ACSXmlCut: require('../com.hoodoocut/client/js/xmlcut') });
     // Expose the closure only in the test VM; skip startup network/connection effects.
     const source = fs.readFileSync(path.join(__dirname, '../com.hoodoocut/client/js/main.js'), 'utf8')
         .replace('    /* ---- başlangıç ---- */',
@@ -77,6 +78,46 @@ test('breath mode: backup, then breaths ducked in batches of 25 on the analysis 
     assert(p.scripts.filter(s => s.startsWith('ACS_duckBreaths(')).every(s => s.endsWith('"all", "mute")')));
     assert.strictEqual(p.api.state.lastBreaths, null);
     assert(/susturuldu: 30 nefes/.test(p.elements.analysisResult.innerHTML), p.elements.analysisResult.innerHTML);
+});
+const SEQ_XML = '<xmeml version="4"><sequence id="s"><uuid>u</uuid><duration>90</duration><name>Test</name><media><video><track>' +
+    '<clipitem id="c1"><start>0</start><end>90</end><in>0</in><out>90</out><file id="f"><pathurl>x</pathurl></file></clipitem>' +
+    '</track></video></media></sequence></xmeml>';
+function fastPanel(responses, manage) {
+    const seen = {};
+    const arg = script => JSON.parse(script.slice(script.indexOf('(') + 1, script.lastIndexOf(')')));
+    const p = panel(Object.assign({
+        ACS_exportSeqXml: script => { seen.inXml = arg(script); fs.writeFileSync(seen.inXml, SEQ_XML); return 'OK|Test'; },
+        ACS_importSeqXml: script => { seen.outXml = arg(script); seen.xml = fs.readFileSync(seen.outXml, 'utf8'); return 'OK|Test%20kesilmi%C5%9F|2|2'; }
+    }, responses), manage || 'remove_close');
+    p.element('deleteEngine').value = 'fast';
+    p.api.state.fps = 30;
+    return { p, seen };
+}
+test('fast engine: no razor, the cut sequence is built from XML and imported as a new sequence', () => {
+    const { p, seen } = fastPanel();
+    p.start(); p.drain();
+    assert.deepStrictEqual(p.calls.filter(c => c !== 'ACS_getAnalysisContext'),
+        ['ACS_beginEdit', 'ACS_exportSeqXml', 'ACS_endEdit', 'ACS_importSeqXml']);
+    // 1-2 sn kesimi 30 fps'te 30-60. kareler; boşluk kapatıldığı için ikinci parça 30'dan başlar
+    assert(/<start>0<\/start><end>30<\/end><in>0<\/in><out>30<\/out>/.test(seen.xml), seen.xml);
+    assert(/<start>30<\/start><end>60<\/end><in>60<\/in><out>90<\/out>/.test(seen.xml), seen.xml);
+    assert(seen.xml.includes('<name>Test kesilmiş</name>') && !seen.xml.includes('<uuid>u</uuid>'));
+    assert(!fs.existsSync(seen.inXml) && !fs.existsSync(seen.outXml));
+    assert.strictEqual(p.api.state.busy, false); assert.strictEqual(p.api.state.lastCuts, null);
+    assert(/Yeni sequence: <b>Test kesilmiş<\/b>/.test(p.elements.analysisResult.innerHTML), p.elements.analysisResult.innerHTML);
+});
+test('fast engine: a failed import reports the error, leaves no temp files and nothing is razored', () => {
+    const { p, seen } = fastPanel({ ACS_importSeqXml: () => 'ERR|XML ice aktarilamadi' });
+    p.start(); p.drain();
+    assert(!p.calls.includes('ACS_razorBatch'));
+    assert(p.elements.log.textContent.includes('yeni sequence kurulamadı'));
+    assert(!fs.existsSync(seen.inXml));
+    assert.strictEqual(p.api.state.busy, false);
+});
+test('fast engine only replaces the delete modes; mute still uses the normal path', () => {
+    const { p } = fastPanel({}, 'mute');
+    p.start(); p.drain();
+    assert(p.calls.includes('ACS_razorBatch') && !p.calls.includes('ACS_exportSeqXml'));
 });
 test('tick mode refuses to analyze without a clip selection scope', () => {
     const p = panel({}, 'remove_keep', 'tick');

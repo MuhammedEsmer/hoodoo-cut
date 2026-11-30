@@ -73,4 +73,11 @@ Ayrıntı: [[reports/2026-10-05-teknik-analiz|teknik analiz]] §6–7 (Yol A: XM
   - **Kalan:** "Seçili clipler" kapsamında yalnız seçimi işlemek (şu an tüm ses işleniyor).
 - [ ] **Uzun videoda kesim hızı** — istek 2026-11-30 ("hızlandırma işlerini bir türlü yapamadık").
   - 59 dk 45 sn'lik sequence'te sessizlik kesme 195 sn; 192 sn'si razor (1048 kesik, kesik başına 183 ms). Export 10 sn, silme 4 sn.
-  - 2 dk'lık sequence'te aynı razor kesik başına 40 ms: maliyet sequence büyüdükçe artıyor. Nedeni ölçülmedi.
+  - Ölçüldü: razor maliyeti sequence'teki klip sayısıyla doğrusal artıyor; uzunluk ve timeline çizimi etkisiz ([[reports/2026-11-30-razor-olcum|rapor]]).
+  - **Çözüm (CEP 0.9.9.9):** Silme motoru "Hızlı (yeni sequence)". 60 dk / 380 kesim test projesinde 3.4 sn (Klasik 239 sn). Ayrıntı: [[HooDoo Cut Kesim Akışı#Hızlı motor (0.9.9.9): yeni sequence, razor yok]].
+  - **Kalan:**
+    - Kullanıcının gerçek projesinde deneme.
+    - Efektli / düzenlenmiş sequence'lerde hangi efektlerin taşındığını ölçmek.
+    - Her çalıştırmada proje paneline eklenen medya kopyası.
+    - Tık ritmi hâlâ razor kullanıyor.
+- **Klasik razor'da 1–2 karelik sapma** (2026-11-30): 380 kesimlik karşılaştırmada iki sınır hesaplanan kareden 1–2 kare uzakta kesildi. Nedeni araştırılmadı. Hızlı motor aynı listede kare kare doğru.
