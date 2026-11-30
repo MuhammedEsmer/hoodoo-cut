@@ -11,6 +11,12 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-11-30 — Hızlı motor varsayılan (CEP 0.9.9.10)
+
+- Kullanıcı: "evet varsayılan yap". Silme motoru listesinde "Hızlı (yeni sequence)" artık ilk ve seçili; Toplu ve Klasik seçenek olarak duruyor.
+- Sustur ve Sadece kes modları eskisi gibi normal yoldan gider. Hızlı motorun reddettiği sequence'lerde (geçiş, iç içe sequence, hızı değişmiş klip) kullanıcı Toplu/Klasik'i elle seçer.
+- Kullanıcının gerçek projesinde henüz denenmedi.
+
 ## 2026-11-30 — Hızlı kesim motoru: yeni sequence, razor yok (CEP 0.9.9.9)
 
 - Kullanıcının onayıyla test projesinde ("HooDoo hız test", `ep6.mp4`) razor ölçüldü: [[reports/2026-11-30-razor-olcum|rapor]].
