@@ -10,7 +10,7 @@ sources:
   - install.ps1
   - DISTRIBUTION.md
 created: 2026-10-11
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 # HooDoo Cut Bilinen Sınırlar
@@ -69,4 +69,8 @@ Ayrıntı: [[reports/2026-10-05-teknik-analiz|teknik analiz]] §6–7 (Yol A: XM
     - Ayrıntı: [[reports/2026-11-24-nefes-tespiti-arastirma|araştırma ve sonuç raporu]].
   - **2. adım tamam (CEP 0.9.9.7):** "Nefesler: Kıs" (6 / 12 / 20 dB / tam sessiz, varsayılan tam sessiz) canlı doğrulandı.
     - "Sil" kullanıcı kararıyla kaldırıldı: nefesler kesilmeyen kısa duraklamalarda (ortanca 0.41 sn).
+  - **Ayrı Nefes modu (CEP 0.9.9.8):** kullanıcı nefesi kurgudan sonra kısıyor; nefes sessizlik kesmeden ayrıldı. Kullanıcının projesinde doğrulandı (2026-11-30: 219 nefes, arama 15.5 sn, kısma 4.4 sn).
   - **Kalan:** "Seçili clipler" kapsamında yalnız seçimi işlemek (şu an tüm ses işleniyor).
+- [ ] **Uzun videoda kesim hızı** — istek 2026-11-30 ("hızlandırma işlerini bir türlü yapamadık").
+  - 59 dk 45 sn'lik sequence'te sessizlik kesme 195 sn; 192 sn'si razor (1048 kesik, kesik başına 183 ms). Export 10 sn, silme 4 sn.
+  - 2 dk'lık sequence'te aynı razor kesik başına 40 ms: maliyet sequence büyüdükçe artıyor. Nedeni ölçülmedi.

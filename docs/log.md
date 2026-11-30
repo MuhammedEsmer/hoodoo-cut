@@ -11,6 +11,34 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-11-30 — Nefes modu kullanıcının projesinde doğrulandı; uzun video hız analizi
+
+- Kullanıcının günlüğü ("Contained Opolis EP 6", sequence `ep6`, 59 dk 45 sn, yalnız A1):
+  - **Nefes modu:** export 10.3 sn, 219 nefes 15.5 sn'de bulundu (yardımcı süreç), 12 dB kısma 4.4 sn. Hata yok. 0.9.9.8 commit'lendi.
+  - **Sessizlik kesme** (sil, boşluk kalsın; Toplu UXP): export 10.5 sn, analiz 3 sn, **razor 1048 kesik 191.6 sn**, silme 1572 klip 3.8 sn; toplam 195.4 sn.
+- Kullanıcı önerisi: videoyu 10 dk'lık parçalara bölüp sesi parça parça dışa aktarmak.
+- Analiz: sürenin %98'i razor (kesik başına 183 ms); export toplamın %5'i. Parçalı export tek başına kazandırmaz.
+  - İpucu: 2 dk'lık test sequence'inde aynı razor kesik başına 40 ms'di (30 kesik 1.2 sn). Razor maliyeti sequence büyüdükçe artıyor; neye bağlı olduğu (süre mi, klip sayısı mı, timeline çizimi mi) ölçülmedi.
+
+## 2026-11-24 — Ayrı Nefes modu + yardımcı süreç (CEP 0.9.9.8, kullanıcı canlı deniyor)
+
+- Kullanıcı: "editten sonra kısıyorum genelde", nefes için ayrı bir kısım istedi.
+  - Kararlar: iki adım (Nefesleri Bul → Nefesleri Kıs); sessizlik kesme modundaki "Nefesler" seçimi kaldırıldı.
+- Panel:
+  - Mod → **Nefes**: kısma dB'si (varsayılan tam sessiz), isteğe bağlı marker.
+  - Analiz Sesi'nde işaretli track'lerde `ACS_duckBreaths` 25'lik partilerle çalışır, isteğe bağlı yedek sequence. Kesim yok.
+  - `ACS_beginEdit(..., 'breath')` kilit denetimi yapmaz; kilitli track'ler atlanır.
+- Kullanıcı CPU/GPU sordu. Ölçümler (57 dk):
+  - Panel WASM tek çekirdek ~55 sn.
+  - Yerel ORT CPU tüm çekirdek ~7.6 sn.
+  - GPU ~14.4 sn (CUDA açılışı); küçük modelde GPU kazanç vermiyor.
+- Kullanıcı "yardımcı süreç" seçti:
+  - `client/py/breath.py`: aynı girdi tanımı + onnxruntime CPU, `ml\venv` içinde; venv'e onnxruntime 1.23.2 eklendi.
+  - Panel önce yardımcıyı dener, yoksa WASM'a düşer.
+  - Doğruluk: 275 nefes; Python referansının 271'inin ve JS'in 264'ünün tamamı içinde.
+  - Süre 27.9 sn ama kullanıcı aynı anda render alıyordu. Kırılım: model 16.4, yeniden örnekleme 4.4, okuma 2.4, girdi 2.3, açılış 3.1 sn. Render'sız yeniden ölçülecek.
+- `tools/setup-ml.ps1` onnxruntime kurar. Testler 152 PASS (panel: nefes modu partileri).
+
 ## 2026-11-24 — Nefes kısma (CEP 0.9.9.7), "Sil" kaldırıldı
 
 - Kullanıcı 2. adımı istedi. Kararlar:

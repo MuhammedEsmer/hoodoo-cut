@@ -36,7 +36,7 @@ node tools/test-analyzer.js
 | `tools/test-breath-host.js` | `ACS_duckBreaths`: medya zamanında 4 doğrusal kare, −N dB / tam sessiz, mevcut otomasyona göreli, nefes içindeki mevcut kare, kilitli/seçilmeyen track, klip sınırında kırpma, geçersiz değer (5) |
 | `tools/test-tick-host.js` | `ACS_tickRetime`: çakışmasız yeniden zamanlama, silme, donan karenin sesi, kilitli track, hız tavanı, marker'lar; tık sesi dilimi hazırlığı (medya zamanı, ses akışı) (12) |
 
-**2026-11-24 son koşu: 151 PASS, 0 FAIL** (CEP 0.9.9.7, motor 0.9.9).
+**2026-11-30 son koşu: 152 PASS, 0 FAIL** (CEP 0.9.9.8, motor 0.9.9).
 
 **Nota doğruluğu ölçümü (geliştirme):** Kong piyano transkripsiyonu (Python, `piano_transcription_inference`)
 referans olarak kullanılır; spektral akış referansı zayıf. Ayrıntı:

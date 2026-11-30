@@ -20,3 +20,6 @@ docs/.trash/
 
 # Yerel kod indeksi (codegraph) - otomatik uretilir
 .codegraph/
+
+# Python ara dosyalari
+__pycache__/

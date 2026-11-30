@@ -8,7 +8,7 @@ sources:
   - com.hoodoocut/client/js/analyzer.js
   - com.hoodoocut/host/index.jsx
 created: 2026-10-11
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 # HooDoo Cut Analiz Motoru
@@ -46,13 +46,16 @@ Hesaplanan değer kaydırıcıya yansır; kaydırıcı elle oynatılırsa otomat
 - `minSilence`'tan kısa sessizlikler atılır; şablonun öncesi/sonrası payları uygulanır.
 - Kesim sınırları tam kareye hizalanır: başlangıç yukarı, bitiş aşağı (konuşma korunur).
 
-## 5. Nefesler (0.9.9.6 işaretle, 0.9.9.7 kıs; isteğe bağlı)
+## 5. Nefes modu (0.9.9.8; 0.9.9.6–0.9.9.7'de sessizlik kesmenin içindeydi)
 
-"Nefesler" seçimi **Dokunma** (varsayılan) değilse, sessizlik analizinden sonra aynı WAV'da nefesler
-aranır.
+Mod → **Nefes**. Sessizlik kesmeden bağımsızdır; kullanıcı kurgu bittikten sonra kullanır
+(kullanıcı kararı, 2026-11-24). Akış: **Nefesleri Bul** → **Nefesleri Kıs**.
 
-- **İşaretle:** Her nefesin başına `HooDoo nefes` marker'ı konur; hiçbir şey kesilmez.
-- **Kıs:** Kes'e basınca, razor'dan önce, analiz sesi track'lerinde her nefese Volume > Level anahtar karesi konur (`ACS_duckBreaths`).
+- **Bul:** Analiz Sesi'nde işaretli track'lerin sesi dışa aktarılır ve nefesler aranır. İsteğe bağlı olarak her nefesin başına `HooDoo nefes` marker'ı konur.
+  - **Yardımcı süreç** (`client/py/breath.py`): yerel onnxruntime, tüm CPU çekirdekleri, `%LOCALAPPDATA%\HooDooCut\ml\venv` (`tools/setup-ml.ps1`). Yoksa ya da hata verirse panel içi WASM'a düşülür; günlük hangisinin kullanıldığını yazar.
+  - Ölçüm (57 dk): WASM tek çekirdek ~55 sn, yardımcı süreç 15.5 sn (kullanıcının projesinde, 59 dk 45 sn). GPU bu küçük modelde kazanç vermiyor (CUDA açılışıyla 14.4 sn).
+- **Kıs:** İşaretli track'lerde her nefese Volume > Level anahtar karesi konur (`ACS_duckBreaths`, 25'lik partiler, isteğe bağlı yedek sequence). Kesim yapılmaz.
+  - Canlı (kullanıcının projesi, 2026-11-30): 219 nefes 12 dB, 4.4 sn.
   - Seviye seçenekleri 6 / 12 / 20 dB ya da tam sessiz (varsayılan tam sessiz).
   - 4 doğrusal kare, 20 ms geçiş. Değer, karenin olduğu andaki mevcut değerle çarpılır; nefes içindeki mevcut kareler de kısılır.
   - Kare zamanı klibin medya zamanında: `inPoint + (t − start) × hız`. Ölçek 10^((dB−15)/20).
@@ -60,13 +63,12 @@ aranır.
   - Görüntüye dokunulmaz.
 - **Sil kaldırıldı** (kullanıcı kararı, 2026-11-24): Kullanıcının konuşmasında nefes + çevresindeki sessizlik ortanca 0.41 sn. Sessizlik kesimine katma 264 nefesin yalnız 15'ini yakalıyordu.
 
-- **Model:** Respiro-en (MIT, Conformer + BiLSTM). Panelde ONNX Runtime Web 1.31.1, WASM, tek iş parçacığı (`client/lib/respiro`, 25.6 MB; kaynak `tools/respiro`).
+- **Model:** Respiro-en (MIT, Conformer + BiLSTM). Panel içi yedek yol: ONNX Runtime Web 1.31.1, WASM, tek iş parçacığı (`client/lib/respiro`, 25.6 MB; kaynak `tools/respiro`).
 - **Yükleme:** Yükleyici pakete gömülü. `.wasm` ve model bellekten verilir. Dosya yolundan `import()` ile yükleyen giriş CEP 12 panelini çökertti.
 - **Girdi** (`respiroFeatures`): 16 kHz, n_fft 400 (karışık tabanlı FFT), hop 160, 128 Slaney mel, dB (ref = parçanın en büyüğü, top_db 80), mel varyansı, sıfır geçiş oranı. Python/librosa tanımıyla fark ≤ 0.001 dB.
 - **Parçalama** (`detectBreaths`): 25 sn parça + iki yanda 2.5 sn bağlam, ortadaki kareler alınır; tamamen sessiz parça atlanır.
 - **Nefes kuralı** (`breathSegments`): olasılık > 0.064, en az 21 kare (0.21 sn).
-- **Süre:** Bitene kadar analiz WAV'ı silinmez ve "Kes" kapalıdır, çünkü marker'lar analiz anındaki zamana konur.
-- **Canlı ölçüm** (2026-11-24, 57 dk kayıt, yalnız mikrofon A1): 265 nefes, 55 sn. Kullanıcı eşit aralıklı 40 örneği dinledi: hepsi nefes.
+- **İlk canlı ölçüm** (2026-11-24, 57 dk kayıt, yalnız mikrofon A1): 265 nefes, 55 sn. Kullanıcı eşit aralıklı 40 örneği dinledi: hepsi nefes.
 - Ayrıntı: [[reports/2026-11-24-nefes-tespiti-arastirma|nefes raporu]].
 
 ## Şablonlar (`MODES`)

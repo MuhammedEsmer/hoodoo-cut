@@ -21,7 +21,6 @@ function panel(responses = {}, manage = 'remove_keep', workMode = 'silence') {
         getElementsByName: name => name === 'manage' ? [{ checked: true, value: manage }] :
             name === 'workMode' ? [{ checked: true, value: workMode, addEventListener() {} }] : [] };
     element('makeBackup');
-    element('breathMode').value = 'none'; // panelin varsayılanı: nefese dokunma
     function CSInterface() {}
     CSInterface.prototype.getSystemPath = () => path.resolve(__dirname, '../com.hoodoocut');
     CSInterface.prototype.evalScript = (script, cb) => {
@@ -62,6 +61,23 @@ function tickPanel(responses) {
         gaps: [{ start: 1.1, end: 1.4, target: 0.4, speed: 0.75 }], merged: 0, limited: 0, deltaSec: 0.1 };
     return p;
 }
+test('breath mode: backup, then breaths ducked in batches of 25 on the analysis tracks, nothing razored', () => {
+    const chunks = [];
+    const p = panel({ ACS_duckBreaths: script => { const n = script.split(';').length; chunks.push(n); return 'OK|' + n; } },
+        'remove_keep', 'breath');
+    p.api.state.lastCuts = null;
+    p.api.state.lastBreaths = Array.from({ length: 30 }, (_, i) => ({ start: i + 0.1, end: i + 0.4 }));
+    p.element('breathDb').value = 'mute';
+    p.element('makeBackup').checked = true;
+    p.start(); p.drain();
+    assert.deepStrictEqual(p.calls.filter(c => c !== 'ACS_getAnalysisContext'),
+        ['ACS_beginEdit', 'ACS_backupSequence', 'ACS_duckBreaths', 'ACS_duckBreaths', 'ACS_endEdit']);
+    assert.deepStrictEqual(chunks, [25, 5]);
+    assert(p.scripts.some(s => s.startsWith('ACS_beginEdit(') && s.includes('"breath"')));
+    assert(p.scripts.filter(s => s.startsWith('ACS_duckBreaths(')).every(s => s.endsWith('"all", "mute")')));
+    assert.strictEqual(p.api.state.lastBreaths, null);
+    assert(/susturuldu: 30 nefes/.test(p.elements.analysisResult.innerHTML), p.elements.analysisResult.innerHTML);
+});
 test('tick mode refuses to analyze without a clip selection scope', () => {
     const p = panel({}, 'remove_keep', 'tick');
     p.api.analyze(); p.drain();

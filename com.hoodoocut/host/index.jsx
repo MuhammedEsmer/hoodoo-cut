@@ -559,8 +559,8 @@ function ACS_beginEdit(expectedContext, manage) {
     if (context.split('|')[1] !== expectedContext) return 'ERR|Timeline degisti. Tekrar analiz edin.';
     var seq = app.project.activeSequence;
     var groups = manage === 'mute' ? [seq.audioTracks] : [seq.videoTracks, seq.audioTracks];
-    // Tik ritminde kilitli track (orn. muzik) bilerek islem disi birakilir.
-    if (manage === 'tick') groups = [];
+    // Tik ritminde ve nefes kismada kilitli track (orn. muzik) bilerek islem disi birakilir.
+    if (manage === 'tick' || manage === 'breath') groups = [];
     for (var g = 0; g < groups.length; g++) {
         for (var t = 0; t < groups[g].numTracks; t++) {
             var track = groups[g][t];

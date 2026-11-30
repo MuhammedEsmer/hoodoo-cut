@@ -29,7 +29,7 @@
         'C:\\Program Files\\Adobe\\Adobe Media Encoder 2026\\MediaIO\\systempresets\\3F3F3F3F_57415645\\Waveform Audio 48kHz 16-bit.epr'
     ];
 
-    var ACS_VERSION = '0.9.9.7'; // manifest.xml ile ayni
+    var ACS_VERSION = '0.9.9.8'; // manifest.xml ile ayni
     var bulkBridge = null;
 
     var $ = function (id) { return document.getElementById(id); };
@@ -315,7 +315,12 @@
             state.wavPath = null;
         }
         btn.disabled = false;
-        btn.textContent = getWorkMode() === 'tick' ? '🎵 Tıkları Bul' : '🔍 Analiz Et';
+        btn.textContent = analyzeLabel();
+    }
+
+    function analyzeLabel() {
+        var m = getWorkMode();
+        return m === 'tick' ? '🎵 Tıkları Bul' : m === 'breath' ? '🔍 Nefesleri Bul' : '🔍 Analiz Et';
     }
 
     function exportFailed(msg) {
@@ -494,13 +499,14 @@
     }
 
     function runAnalysis(wavPath, selRanges) {
+        if (getWorkMode() === 'breath') { runBreathAnalysis(wavPath, selRanges); return; }
+        state.lastBreaths = null;
         if (getWorkMode() === 'tick') { runTickAnalysis(wavPath, selRanges); return; }
         var btn = $('btnAnalyze');
         btn.textContent = '⏳ Analiz ediliyor…';
 
         // setTimeout: UI bir kez boyansın, sonra senkron analiz çalışsın
         setTimeout(function () {
-            var breathJob = false;
             try {
                 var overrides = getParams();
                 var r = ACSAnalyzer.analyzeFile(fs, wavPath, 'olculu', overrides);
@@ -528,22 +534,19 @@
                 }
                 cuts = ACSAnalyzer.alignCuts(cuts, state.fps);
                 state.lastCuts = cuts;
-                state.lastBreaths = null;
 
                 log('Analiz bitti: ' + r.windowCount + ' pencere, ' +
                     cuts.length + ' kesim adayı' + scopeNote);
 
                 state.lastResult = { durationSec: r.durationSec, thrInfo: thrInfo, selRanges: selRanges };
                 showSilenceResult('');
-                breathJob = $('breathMode').value !== 'none';
             } catch (e) {
                 state.lastCuts = null;
                 state.planContext = null;
                 log('Analiz HATASI: ' + (e && e.message ? e.message : e));
                 showResult(false, 'Analiz başarısız. Günlüğe bakın.');
             }
-            if (breathJob) findBreaths(wavPath, selRanges, $('breathMode').value, resetAnalyzeButton);
-            else resetAnalyzeButton();
+            resetAnalyzeButton();
         }, 50);
     }
 
@@ -569,10 +572,11 @@
         resetCutButton();
     }
 
-    /* Nefesler: Respiro-en modeli (client/lib/respiro, ONNX Runtime Web WASM, tek iş parçacığı).
+    /* ---- nefes ---- */
+
+    /* Nefes modu: Respiro-en modeli (client/lib/respiro, ONNX Runtime Web WASM, tek iş parçacığı).
      * Yükleyici pakete gömülü; .wasm ve model bellekten verilir (import() ile yükleyen Node girişi CEP 12
-     * panelini çökertti). Bitene kadar analiz WAV'ı silinmez ve kesim kapalıdır (zamanlar analiz anındaki
-     * timeline'a göre). mode: 'mark' marker, 'duck' Kes'te kısılacak nefesler. */
+     * panelini çökertti). Kurgu bittikten sonra kullanılır: Nefesleri Bul -> Nefesleri Kıs. */
     var respiro = null;
     function respiroModel() {
         if (!respiro) {
@@ -586,37 +590,137 @@
         return respiro;
     }
 
-    function findBreaths(wavPath, selRanges, mode, done) {
-        var t0 = Date.now(), btn = $('btnAnalyze'), job;
-        $('btnCut').disabled = true;
-        btn.textContent = '⏳ Nefesler aranıyor…';
+    function breathsWasm(wavPath, progress) {
         try {
-            job = respiroModel().then(function (m) {
+            return respiroModel().then(function (m) {
                 return ACSAnalyzer.detectBreaths(fs, wavPath, function (data, T) {
                     return m.s.run({ feat: new m.ort.Tensor('float32', data, [1, 3, 128, T]) })
                         .then(function (o) { return o[m.s.outputNames[0]].data; });
-                }, { onProgress: function (f) { btn.textContent = '⏳ Nefesler aranıyor… %' + Math.round(f * 100); } });
+                }, { onProgress: progress });
             });
-        } catch (e) { job = Promise.reject(e); }
+        } catch (e) { return Promise.reject(e); }
+    }
+
+    /* Yardımcı süreç (client/py/breath.py): aynı model ve girdi, yerel onnxruntime ile tüm CPU çekirdekleri
+     * (WASM tek çekirdekte ~7 kat yavaş). Ortam tools/setup-ml.ps1 ile kurulan ml\venv; yoksa ya da hata
+     * verirse WASM'a düşülür. */
+    function breathsHelper(wavPath, progress) {
+        var env = typeof process !== 'undefined' && process.env ? process.env : {};
+        var py = (env.LOCALAPPDATA || '') + '\\HooDooCut\\ml\\venv\\Scripts\\python.exe';
+        if (!fs.existsSync(py)) return Promise.reject(new Error('yerel Python ortamı yok (tools\\setup-ml.ps1)'));
+        return new Promise(function (resolve, reject) {
+            var out = '', err = '', proc;
+            try {
+                proc = nodeRequire('child_process').spawn(py, ['-I', extPath + '/client/py/breath.py', wavPath,
+                    extPath + '/client/lib/respiro/respiro-en.onnx'], { windowsHide: true });
+            } catch (e) { reject(e); return; }
+            proc.stdout.on('data', function (d) { out += d; });
+            proc.stderr.on('data', function (d) {
+                err = (err + d).slice(-2000);
+                var m = /%(\d+)\s*$/.exec(String(d));
+                if (m) progress(parseInt(m[1], 10) / 100);
+            });
+            proc.on('error', reject);
+            proc.on('close', function (code) {
+                var list;
+                try { list = code === 0 ? JSON.parse(out) : null; } catch (e) { list = null; }
+                if (!list) { reject(new Error('çıkış ' + code + ': ' + err.replace(/\s+/g, ' ').slice(-300))); return; }
+                resolve(list.map(function (s) { return { start: s[0], end: s[1] }; }));
+            });
+        });
+    }
+
+    function runBreathAnalysis(wavPath, selRanges) {
+        var t0 = Date.now(), btn = $('btnAnalyze'), engine = 'yardımcı süreç, tüm çekirdekler';
+        state.lastCuts = null;
+        state.tickPlan = null;
+        state.lastBreaths = null;
+        btn.textContent = '⏳ Nefesler aranıyor…';
+        function progress(f) { btn.textContent = '⏳ Nefesler aranıyor… %' + Math.round(f * 100); }
+        var job = breathsHelper(wavPath, progress).catch(function (e) {
+            log('Nefes yardımcı süreci kullanılamadı (' + (e && e.message ? e.message : e) + '); panel içinde (WASM) aranıyor.');
+            engine = 'panel içi WASM';
+            return breathsWasm(wavPath, progress);
+        });
         job.then(function (breaths) {
             if (selRanges) breaths = intersectCuts(breaths, selRanges);
-            log('Nefes: ' + breaths.length + ' bulundu (' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn)');
-            if (mode === 'duck') {
-                state.lastBreaths = breaths;
-                var db = $('breathDb').value;
-                $('analysisResult').innerHTML += '<br>' + breaths.length + ' nefes bulundu; Kes\'e basınca ' +
-                    (db === 'mute' ? 'susturulacak' : db + ' dB kısılacak');
-                done();
-                return;
-            }
-            $('analysisResult').innerHTML += '<br>' + breaths.length + ' nefes marker ile işaretlendi';
+            var total = 0;
+            breaths.forEach(function (b) { total += b.end - b.start; });
+            log('Nefes: ' + breaths.length + ' bulundu, toplam ' + fmtSec(total) + ' (' + ((Date.now() - t0) / 1000).toFixed(1) +
+                ' sn, ' + engine + ')');
+            state.lastBreaths = breaths;
+            showResult(true, breaths.length ? '<b>' + breaths.length + ' nefes</b> bulundu — toplam ' + fmtSec(total) +
+                (selRanges ? ' <i>(sadece seçim içinde)</i>' : '') + '<br>Kıs\'a basınca işaretli ses track\'lerinde ' +
+                ($('breathDb').value === 'mute' ? 'susturulur' : $('breathDb').value + ' dB kısılır') + '.'
+                : 'Nefes bulunamadı.');
+            $('manageRow').style.display = 'none';
+            $('btnCut').style.display = breaths.length ? 'block' : 'none';
+            $('backupRow').style.display = breaths.length ? 'block' : 'none';
+            resetCutButton();
+            if (!$('breathMarkers').checked) { resetAnalyzeButton(); return; }
             evalJsx('ACS_setBreathMarkers("' + breaths.map(function (b) { return b.start; }).join(';') + '")', function (res) {
                 if (res.split('|')[0] !== 'OK') log('Nefes marker\'ları konamadı: ' + res);
-                done();
+                resetAnalyzeButton();
             });
         }, function (e) {
+            state.planContext = null;
             log('Nefes tespiti HATASI: ' + (e && e.message ? e.message : e));
-            done();
+            showResult(false, 'Nefes araması başarısız. Günlüğe bakın.');
+            resetAnalyzeButton();
+        });
+    }
+
+    /* Nefesleri kıs: analiz sesi track'lerinde Volume > Level anahtar kareleri (ACS_duckBreaths), partiler
+     * halinde. Görüntüye ve kesimlere dokunulmaz; kilitli track atlanır. */
+    function breathApply() {
+        var breaths = state.lastBreaths.slice(0), btn = $('btnCut'), t0 = Date.now(), db = $('breathDb').value;
+        var tracks = getAudioSelection(), done = 0, mutationStarted = false;
+        state.busy = true;
+        $('btnAnalyze').disabled = true;
+        btn.disabled = true;
+        function finish(ok, msg) {
+            evalJsx('ACS_endEdit()', function () {});
+            state.busy = false;
+            state.lastBreaths = null;
+            state.planContext = null;
+            $('btnAnalyze').disabled = false;
+            btn.disabled = false;
+            btn.style.display = 'none';
+            $('backupRow').style.display = 'none';
+            log(msg);
+            showResult(ok, ok ? msg + '<br><i>Geri almak için Ctrl+Z birçok adım sürebilir; yedek sequence önerilir.</i>'
+                : 'İşlem durduruldu. Günlüğe bakın.' + (mutationStarted
+                    ? '<br>Bazı nefesler kısılmış olabilir; gerekirse yedek sequence ya da Ctrl+Z.'
+                    : '<br>Değişiklik yapılmadı. Yeniden arayın.'));
+            resetCutButton();
+        }
+        function step(idx) {
+            if (idx >= breaths.length) {
+                finish(true, 'Nefesler ' + (db === 'mute' ? 'susturuldu' : db + ' dB kısıldı') + ': ' + breaths.length +
+                    ' nefes, ' + done + ' klip parçası (' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn)');
+                return;
+            }
+            var chunk = breaths.slice(idx, idx + CHUNK_DUCK);
+            btn.textContent = '⏳ Nefesler kısılıyor: ' + Math.min(idx + chunk.length, breaths.length) + '/' + breaths.length;
+            mutationStarted = true;
+            evalJsx('ACS_duckBreaths("' + pairsStr(chunk) + '", "' + tracks + '", "' + db + '")', function (res) {
+                var p = res.split('|');
+                if (p[0] !== 'OK') { finish(false, 'Nefes kısma HATASI: ' + p.slice(1).join('|')); return; }
+                done += parseInt(p[1], 10) || 0;
+                setTimeout(function () { step(idx + CHUNK_DUCK); }, 30);
+            });
+        }
+        if (tracks === 'none') { finish(false, 'Nefes kısma HATASI: Analiz Sesi\'nde track seçili değil'); return; }
+        evalJsx('ACS_beginEdit("' + jsxEscape(state.planContext) + '", "breath")', function (res) {
+            if (res.split('|')[0] !== 'OK') { finish(false, 'Nefes kısma HATASI: ' + res.split('|').slice(1).join('|')); return; }
+            if (!$('makeBackup').checked) { step(0); return; }
+            btn.textContent = '⏳ Yedek oluşturuluyor…';
+            evalJsx('ACS_backupSequence()', function (r2) {
+                var p = r2.split('|');
+                if (p[0] !== 'OK') { finish(false, 'Nefes kısma HATASI: yedek: ' + p.slice(1).join('|')); return; }
+                log('Yedek sequence oluşturuldu: "' + p[1] + '" kopyası Project panelinde.');
+                step(0);
+            });
         });
     }
 
@@ -648,18 +752,19 @@
     }
 
     function applyWorkMode() {
-        var tick = getWorkMode() === 'tick', target = $('tickTarget').value, melody = target === 'melody';
-        var music = melody || target === 'flow';
+        var mode = getWorkMode(), tick = mode === 'tick', breath = mode === 'breath', target = $('tickTarget').value;
+        var melody = target === 'melody', music = melody || target === 'flow';
         $('tickSettings').style.display = tick ? 'block' : 'none';
-        $('thresholdCard').style.display = tick ? 'none' : '';
-        $('templateCard').style.display = tick ? 'none' : '';
+        $('breathSettings').style.display = breath ? 'block' : 'none';
+        $('thresholdCard').style.display = tick || breath ? 'none' : '';
+        $('templateCard').style.display = tick || breath ? 'none' : '';
         $('tickMusicField').style.display = music ? '' : 'none';
         if ($('tickSeparateField')) $('tickSeparateField').style.display = melody ? '' : 'none';
         if ($('tickSlicesField')) $('tickSlicesField').style.display = music ? '' : 'none';
         if ($('tickFlowField')) $('tickFlowField').style.display = target === 'flow' ? '' : 'none';
         var gridFields = document.querySelectorAll('.tickGridField');
         for (var i = 0; i < gridFields.length; i++) gridFields[i].style.display = music ? 'none' : '';
-        if (!state.busy) $('btnAnalyze').textContent = tick ? '🎵 Tıkları Bul' : '🔍 Analiz Et';
+        if (!state.busy) $('btnAnalyze').textContent = analyzeLabel();
     }
 
     function tickAnalysisFailed(e) {
@@ -968,6 +1073,7 @@
         state.cutArmed = false;
         $('btnCut').textContent = state.tickPlan
             ? '🎯 Ritme Oturt (' + state.tickPlan.gaps.length + ' ara)'
+            : state.lastBreaths ? '🤫 Nefesleri Kıs (' + state.lastBreaths.length + ')'
             : '✂️ Sessizlikleri Kes (' + (state.lastCuts ? state.lastCuts.length : 0) + ')';
     }
 
@@ -987,7 +1093,8 @@
 
     function cut() {
         if (state.busy) return;
-        if (!state.tickPlan && (!state.lastCuts || state.lastCuts.length === 0)) return;
+        var breathReady = getWorkMode() === 'breath' && state.lastBreaths && state.lastBreaths.length > 0;
+        if (!state.tickPlan && !breathReady && (!state.lastCuts || state.lastCuts.length === 0)) return;
         if (!state.cutArmed) {
             state.cutArmed = true;
             $('btnCut').textContent = '⚠️ Emin misiniz? Tekrar tıklayın';
@@ -996,6 +1103,7 @@
         }
         state.cutArmed = false;
         if (state.tickPlan) { tickApply(); return; }
+        if (breathReady) { breathApply(); return; }
 
         // v0.7: faz sırası bağımsız (razor multi-track + ripple'sız silme +
         // mutlak-hedefli kompaksiyon). Unlink/relink YOK — native razor linkleri
@@ -1017,11 +1125,7 @@
         var t0 = Date.now();
         var tPhase = Date.now();
         var prog = { razored: 0, razorErr: 0, removed: 0, muted: 0, compacted: 0, compactErr: 0,
-                     linked: 0, linkMiss: 0, razorMode: '', tcMode: '', ducked: 0 };
-        // Nefesler = Kıs: analizde bulunan nefesler, Kes'te seçili dB ile
-        var duck = $('breathMode').value === 'duck' && state.lastBreaths && state.lastBreaths.length
-            ? state.lastBreaths.slice(0) : null;
-        var duckDb = $('breathDb').value;
+                     linked: 0, linkMiss: 0, razorMode: '', tcMode: '' };
 
         function phaseElapsed() {
             var s = ((Date.now() - tPhase) / 1000).toFixed(1);
@@ -1057,7 +1161,7 @@
 
         // Faz 0: yedek sequence (istenirse)
         function backupStep() {
-            if (!$('makeBackup').checked) { duckStep(0); return; }
+            if (!$('makeBackup').checked) { razorStep(0); return; }
             btn.textContent = '⏳ Yedek oluşturuluyor…';
             evalJsx('ACS_backupSequence()', function (res) {
                 var p = res.split('|');
@@ -1067,27 +1171,7 @@
                 } else {
                     log('Yedek sequence oluşturuldu: "' + p[1] + '" kopyası Project panelinde.');
                 }
-                duckStep(0);
-            });
-        }
-
-        // Faz 0b: nefesleri kıs — analiz sesi track'lerinde ses seviyesi anahtar kareleri. Kareler klibe
-        // bağlı olduğu için razor ve boşluk kapatmada klip parçalarıyla birlikte kayar; razor'dan önce konur.
-        function duckStep(idx) {
-            if (!duck || idx >= duck.length) {
-                if (duck) log('Nefesler ' + (duckDb === 'mute' ? 'susturuldu' : duckDb + ' dB kısıldı') + ': ' +
-                    prog.ducked + ' klip parçası (' + phaseElapsed() + ')');
                 razorStep(0);
-                return;
-            }
-            var chunk = duck.slice(idx, idx + CHUNK_DUCK);
-            btn.textContent = '⏳ Nefesler kısılıyor: ' + Math.min(idx + chunk.length, duck.length) + '/' + duck.length;
-            mutationStarted = true;
-            evalJsx('ACS_duckBreaths("' + pairsStr(chunk) + '", "' + getAudioSelection() + '", "' + duckDb + '")', function (res) {
-                var p = res.split('|');
-                if (p[0] !== 'OK') { cutFailed('nefes kısma: ' + p.slice(1).join('|')); return; }
-                prog.ducked += parseInt(p[1], 10) || 0;
-                setTimeout(function () { duckStep(idx + CHUNK_DUCK); }, 30);
             });
         }
 
@@ -1279,7 +1363,6 @@
                     (prog.compactErr ? ' | taşımaHatası=' + prog.compactErr : '');
             }
             if (manage === 'mute') summary += ' | susturulan=' + prog.muted;
-            if (duck) summary += ' | kısılan nefes=' + duck.length;
             summary += ' | süre=' + elapsed + 'sn';
             log('İşlem tamamlandı: ' + summary);
             showResult(true, 'İşlem tamamlandı ✓ (' + MANAGE_LABELS[manage] + ')<br>' + summary +
@@ -1352,11 +1435,6 @@
     for (var w = 0; w < workModes.length; w++) workModes[w].addEventListener('change', applyWorkMode);
     $('tickTarget').addEventListener('change', applyWorkMode);
     applyWorkMode();
-    // Nefesler: dB seçimi yalnız "Kıs"ta, açıklama nefes açıkken görünür
-    $('breathMode').addEventListener('change', function () {
-        $('breathDb').style.display = $('breathMode').value === 'duck' ? '' : 'none';
-        $('breathHint').style.display = $('breathMode').value === 'none' ? 'none' : '';
-    });
 
     // Şablon chipleri
     var chips = document.querySelectorAll('.chip');
