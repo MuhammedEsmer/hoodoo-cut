@@ -11,6 +11,16 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-12-02 — Hızlı motor: 2x oynatmada kasma düzeltildi (CEP 0.9.9.13)
+
+- Kullanıcı: hızlı motorun sequence'i 2x'te kasıyor, "görüntüler üst üste biniyor"; aynı kesim UXP (Toplu) ile kasmıyor.
+  Kaynak dosya kutucuğundaki "Compressed" yalnız kaynağın sıkıştırılmış (AAC) sesini gösteriyor, ilgisiz.
+- Karşılaştırma: iki sequence'in XML'inde klip ve format ayarları aynı. Fark kare hızı: asıl sequence kayıtla aynı 60.00024 fps,
+  XML'den kurulan sequence tam 60 (FCP XML timebase tam sayı). Premiere her kareyi yeniden örnekliyordu.
+- Düzeltme (`ACS_conformImportedMedia`): içe aktarmanın eklediği medya kopyası sequence'in kare hızıyla yorumlanıyor
+  (`setOverrideFrameRate`, yalnız < %0.1 fark). Kullanıcının asıl medyası değişmiyor. XML zaten kare n'yi n/60 sayıyordu.
+- Kullanıcı doğruladı: "düzeldi artık 2x te kasmıyor". Testler 165 PASS (host fonksiyonu Premiere'e bağlı, birim testi yok).
+
 ## 2026-12-01 — Hızlı motor: A2 ses kanalı düzeltildi (CEP 0.9.9.12)
 
 - Kullanıcı 0.9.9.11 ile yeniden kesti: senkron dışı işaretleri kalktı. A2 kliplerindeki "Ch. R (1):L" yazısını sordu.

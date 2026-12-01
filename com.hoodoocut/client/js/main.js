@@ -29,7 +29,7 @@
         'C:\\Program Files\\Adobe\\Adobe Media Encoder 2026\\MediaIO\\systempresets\\3F3F3F3F_57415645\\Waveform Audio 48kHz 16-bit.epr'
     ];
 
-    var ACS_VERSION = '0.9.9.12'; // manifest.xml ile ayni
+    var ACS_VERSION = '0.9.9.13'; // manifest.xml ile ayni
     var bulkBridge = null;
 
     var $ = function (id) { return document.getElementById(id); };
@@ -1424,7 +1424,8 @@
                         $('backupRow').style.display = 'none';
                         var name = decodeURIComponent(p2[1]), elapsed = ((Date.now() - t0) / 1000).toFixed(1);
                         log('İşlem tamamlandı: yeni sequence "' + name + '" (' + p2[2] + ' klip, ' + fmtSec(parseFloat(p2[3])) +
-                            ') | içe aktarma ' + phaseElapsed() + ' | süre=' + elapsed + 'sn');
+                            ') | içe aktarma ' + phaseElapsed() + ' | süre=' + elapsed + 'sn' +
+                            ((parseInt(p2[4], 10) || 0) > 0 ? ' | ' + p2[4] + ' medya sequence kare hızıyla yorumlandı' : ''));
                         showResult(true, 'İşlem tamamlandı ✓ (' + MANAGE_LABELS[manage] + ', hızlı)<br>Yeni sequence: <b>' +
                             name.replace(/</g, '&lt;') + '</b> — ' + cuts.length + ' aralık kesildi, ' + elapsed + ' sn' +
                             '<br><i>Asıl sequence değişmedi. Yeni sequence ve medya kopyası Project panelinde "HooDoo Cut" klasöründe.</i>');

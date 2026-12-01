@@ -1065,19 +1065,40 @@ function ACS_importSeqXml(xmlPath) {
         }
         if (!bin) bin = root.createBin('HooDoo Cut');
         if (!bin) return 'ERR|HooDoo Cut klasoru olusturulamadi';
-        var seqs = app.project.sequences;
+        var seqs = app.project.sequences, knownItems = {};
         for (i = 0; i < seqs.numSequences; i++) known[seqs[i].sequenceID] = true;
+        for (i = 0; i < bin.children.numItems; i++) knownItems[bin.children[i].nodeId] = true;
         if (!app.project.importFiles([xmlPath], true, bin, false)) return 'ERR|XML ice aktarilamadi';
         var made = null;
         seqs = app.project.sequences;
         for (i = 0; i < seqs.numSequences; i++) if (!known[seqs[i].sequenceID]) made = seqs[i];
         if (!made) return 'ERR|Yeni sequence bulunamadi';
+        var conformed = ACS_conformImportedMedia(bin, knownItems, ACS_TICKS_PER_SECOND / parseFloat(made.timebase));
         app.project.openSequence(made.sequenceID);
         var clips = 0;
         for (i = 0; i < made.videoTracks.numTracks; i++) clips += made.videoTracks[i].clips.numItems;
         for (i = 0; i < made.audioTracks.numTracks; i++) clips += made.audioTracks[i].clips.numItems;
-        return 'OK|' + encodeURIComponent(made.name) + '|' + clips + '|' + (parseFloat(made.end) / ACS_TICKS_PER_SECOND);
+        return 'OK|' + encodeURIComponent(made.name) + '|' + clips + '|' + (parseFloat(made.end) / ACS_TICKS_PER_SECOND) + '|' + conformed;
     } catch (e) { return 'ERR|' + e.toString(); }
+}
+
+/* XML'in kare hizi tam sayidir; OBS kaydi 60.00024 fps olunca yeni sequence 60, medya 60.00024 kalir ve
+ * Premiere her kareyi yeniden ornekler (kullanici: 2x'te kasma, ust uste binen goruntu). XML'in kendisi kare
+ * n'yi n/fps sayar; bu yuzden yalniz bu ice aktarmanin ekledigi medya kopyasi sequence'in kare hiziyla
+ * yorumlanir (kullanicinin asil medyasina dokunulmaz). Yalniz kucuk farklar (< %0.1) duzeltilir.
+ * Donus: yorumu degistirilen medya sayisi. */
+function ACS_conformImportedMedia(bin, knownItems, seqFps) {
+    var n = 0;
+    for (var i = 0; i < bin.children.numItems; i++) {
+        var it = bin.children[i];
+        if (knownItems[it.nodeId] || it.type !== ProjectItemType.CLIP || (it.isSequence && it.isSequence())) continue;
+        var fi = null;
+        try { fi = it.getFootageInterpretation(); } catch (e) { fi = null; }
+        if (!fi || !(fi.frameRate > 0)) continue;
+        var diff = Math.abs(fi.frameRate - seqFps) / seqFps;
+        if (diff > 1e-7 && diff < 0.001) { it.setOverrideFrameRate(seqFps); n++; }
+    }
+    return n;
 }
 
 /* ---- Faz 3: Bosluk kapatma (parcali, SONDAN BASA) ----

@@ -37,7 +37,7 @@ node tools/test-analyzer.js
 | `tools/test-tick-host.js` | `ACS_tickRetime`: çakışmasız yeniden zamanlama, silme, donan karenin sesi, kilitli track, hız tavanı, marker'lar; tık sesi dilimi hazırlığı (medya zamanı, ses akışı) (12) |
 | `tools/test-xmlcut.js` | Hızlı motor (`xmlcut.js`): XML'i bayt bayt geri yazma, boşluk kalsın / kapat modları, marker ve süre kayması, benzersiz kimlik + link + medya tanımı, ilk klibi yutan kesim, sequence'ten farklı kare hızlı klip, desteklenmeyen yapıların reddi; kare hızı tam olmayan kayıtta tick, ntsc, ikinci stereo akışın kanal sırası (10) |
 
-**2026-12-01 son koşu: 165 PASS, 0 FAIL** (CEP 0.9.9.12, motor 0.9.9).
+**2026-12-01 son koşu: 165 PASS, 0 FAIL** (CEP 0.9.9.13, motor 0.9.9).
 
 **Nota doğruluğu ölçümü (geliştirme):** Kong piyano transkripsiyonu (Python, `piano_transcription_inference`)
 referans olarak kullanılır; spektral akış referansı zayıf. Ayrıntı:

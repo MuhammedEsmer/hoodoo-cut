@@ -8,7 +8,7 @@ sources:
   - com.hoodoocut/client/js/main.js
   - com.hoodoocut/host/index.jsx
 created: 2026-10-11
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # HooDoo Cut Kesim Akışı
@@ -53,6 +53,8 @@ Silme motoru **Hızlı (yeni sequence)** seçilirse yukarıdaki 2–6. adımlar 
    - Linkler aynı korunan aralıktaki parçaya yeniden bağlanır; medya tanımı ilk kullanılan parçaya taşınır.
    - Efekt ve anahtar kareler parçalara aynen kopyalanır (XML'de anahtar kare zamanı kaynak karesindedir).
 3. `ACS_importSeqXml` sonucu proje panelindeki "HooDoo Cut" klasörüne içe aktarır ve yeni sequence'i ("<ad> kesilmiş") açar.
+   - Kayıt kare hızı tam sayı değilse (OBS: 60.00024) XML'den kurulan sequence tam 60 olur; Premiere her kareyi yeniden örnekler (2x'te kasma, üst üste binen görüntü).
+   - Bu yüzden içe aktarmanın eklediği medya kopyası sequence'in kare hızıyla yorumlanır (`ACS_conformImportedMedia`, 0.9.9.13). Kullanıcının asıl medyası değişmez.
 
 - **Asıl sequence değişmez**; yedek adımı yoktur.
 - **Yalnız "sil" modlarında** çalışır; Sustur ve Sadece kes normal yoldan gider.
