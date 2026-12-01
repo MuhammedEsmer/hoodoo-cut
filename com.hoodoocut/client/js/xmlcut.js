@@ -78,6 +78,19 @@
         return tb > 0 ? 254016000000 / tb * (text(rate, 'ntsc') === 'TRUE' ? 1.001 : 1) : null;
     }
 
+    /* Premiere stereo ses klibinde <sourcetrack><trackindex>'i dışa aktarırken kaynak ses akışının sırası
+     * olarak yazar (2. stereo akış = 2), içe aktarırken ilk kanalın sırası olarak okur (2 = 1. akışın sağ
+     * kanalı). İki stereo akışlı kayıtta (mikrofon + oyun) A2 "Ch. R (1):L" diye, yani mikrofonun sağı +
+     * oyunun solu olarak geliyordu. Akış sırası, önceki akışların kanal sayısıyla kanal sırasına çevrilir. */
+    function stereoSourceChannel(c, fileDef) {
+        var st = kid(c, 'sourcetrack'), idx = st ? num(st, 'trackindex') : null, media = fileDef && kid(fileDef, 'media');
+        if (!(idx > 1) || !media || attr(c, 'premiereChannelType') !== 'stereo') return;
+        var streams = kids(media, 'audio'), channel = 1;
+        if (idx > streams.length) return;
+        for (var i = 0; i < idx - 1; i++) channel += num(streams[i], 'channelcount') || 1;
+        setText(st, 'trackindex', channel);
+    }
+
     /* xml: sequence XML'i. cuts: [{ start, end }] sn (kare ızgarasında). opts: fps (sequence'in gerçek
      * kare hızı), ripple (boşlukları kapat), name (yeni sequence adı), uuid (yeni kimlik).
      * Dönüş: { xml, clipsBefore, clipsAfter, cutFrames }. Desteklenmeyen yapı Error fırlatır. */
@@ -180,6 +193,7 @@
                     var f = c.children[j];
                     if (f.tag !== 'file') continue;
                     var fid = attr(f, 'id');
+                    stereoSourceChannel(c, fileDefs[fid]);
                     if (!emitted[fid] && fileDefs[fid]) { c.children[j] = clone(fileDefs[fid]); emitted[fid] = true; }
                     else c.children[j] = { tag: 'file', attrs: ' id="' + fid + '"', children: [], selfClose: true };
                 }

@@ -130,6 +130,25 @@ test('ntsc clips advance ticks by 1001/1000 frames', () => {
         [[0, 60, 0, 60 * 8475667200], [120, 300, 120 * 8475667200, 300 * 8475667200]]);
 });
 
+test('second stereo stream (game audio): source track index is rewritten to its first channel', () => {
+    // Premiere dışa aktarırken akış sırasını (2) yazar, içe aktarırken kanal sırası (3) bekler; düzeltilmezse
+    // A2 "Ch. R (1):L" olur: mikrofonun sağ kanalı + oyunun sol kanalı.
+    const file = '<file id="file-1"><media><video/><audio><channelcount>2</channelcount></audio>' +
+        '<audio><channelcount>2</channelcount></audio></media></file>';
+    const st = n => `<sourcetrack><mediatype>audio</mediatype><trackindex>${n}</trackindex></sourcetrack>`;
+    const item = (id, n, type) => `<clipitem id="${id}"${type ? ` premiereChannelType="${type}"` : ''}><name>k</name>` +
+        `<rate><timebase>60</timebase></rate><start>0</start><end>600</end><in>0</in><out>600</out>FILE${st(n)}</clipitem>`;
+    const track = body => `<track>${body}</track>`;
+    const raw = ('<xmeml version="4"><sequence id="s"><duration>600</duration><rate><timebase>60</timebase></rate><name>n</name><media>' +
+        '<video></video><audio>' + track(item('a1l', 1, 'stereo')) + track(item('a1r', 1, 'stereo')) +
+        track(item('a2l', 2, 'stereo')) + track(item('a2r', 2, 'stereo')) + track(item('m', 2, 'mono')) +
+        '</audio></media></sequence></xmeml>').replace('FILE', file).replace(/FILE/g, '<file id="file-1"/>');
+    const out = X.cutSequenceXml(raw, [{ start: 2, end: 4 }], { fps: 60, ripple: false }).xml;
+    const idx = [...out.matchAll(/<clipitem id="[^"]+"( premiereChannelType="(\w+)")?>[\s\S]*?<trackindex>(\d+)<\/trackindex>/g)].map(m => (m[2] || '-') + m[3]);
+    // her klip iki parça: A1 (1. akış) 1 kalır, A2 (2. akış) 3 olur, stereo olmayan klibe dokunulmaz
+    assert.deepStrictEqual(idx, ['stereo1', 'stereo1', 'stereo1', 'stereo1', 'stereo3', 'stereo3', 'stereo3', 'stereo3', 'mono2', 'mono2']);
+});
+
 test('unsupported structures are refused instead of producing a wrong sequence', () => {
     const remap = '<filter><effect><effectid>timeremap</effectid></effect></filter>';
     assert.throws(() => X.cutSequenceXml(sequence(clip('v1', 'video', 0, 600, 0, { fileDef: true, filter: remap }), ''),

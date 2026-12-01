@@ -128,7 +128,18 @@ Kullanıcı 0.9.9.10'u kendi projesinde denedi ("Contained Opolis EP 7", 55 dk 4
   - Dünkü test sequence'inde de vardı (3585. saniyede 14.3 ms); dökümde görünüyordu, "raporlama farkı" sanılıp atlandı.
 - **Düzeltme** (`xmlcut.js`): Bölünen parçalarda tick, klibin `<rate>` öğesindeki nominal kare süresiyle ilerletiliyor (`tIn + (in − eski in) × kare tick'i`; ntsc'de 1001/1000). Görüntü ve ses aynı kaynak anında başlıyor.
   - Bedeli: kesim noktaları kaynakta analizdekinden en fazla ~22 ms (bir saatte) kayar; görüntü ve ses birlikte kaydığı için senkron korunur.
-- **Doğrulama:** Dünkü gerçek XML'de 1905 parçanın hepsinde tick = kare × 4233600000. İki yeni birim testi. **Premiere'de işaretlerin kalktığı henüz görülmedi** (kullanıcının projesi açık; yeniden kesince görülecek).
+- **Doğrulama:** Dünkü gerçek XML'de 1905 parçanın hepsinde tick = kare × 4233600000. İki yeni birim testi. Kullanıcı 0.9.9.11 ile yeniden kesti: **işaretler kalktı.**
+
+## Düzeltme: A2'de yanlış ses kanalı (CEP 0.9.9.12, 2026-12-01)
+
+0.9.9.11 ile kesilen sequence'te A2 kliplerinde "Ch. R (1):L" yazısı vardı; kullanıcı ne olduğunu sordu.
+
+- **Anlamı:** A2'nin sol kanalına 1. ses akışının (mikrofon) sağ kanalı gidiyordu; A2 artık temiz oyun sesi değildi. Ekran görüntüsünde A2'nin üst şeridi konuşmaya benziyordu.
+- **Sebep:** Premiere stereo klipte `<sourcetrack><trackindex>`'i dışa aktarırken kaynak ses akışının sırası olarak yazıyor (2. stereo akış = 2), içe aktarırken ilk kanalın sırası olarak okuyor (2 = 1. akışın sağ kanalı; stereo çift 2–3. kanallar olur). Premiere'in kendi XML gidiş-dönüşünde de olur; 0.9.9.9–0.9.9.11'in ürettiği bütün iki akışlı sequence'lerde A2 yanlıştı.
+  - Asıl ve yanlış sequence'in yeniden dışa aktarımı aynı görünüyor (ikisi de `trackindex` 2); hata XML'e bakarak görülmüyor.
+- **Düzeltme** (`xmlcut.js`, `stereoSourceChannel`): `premiereChannelType="stereo"` kliplerde akış sırası, medya tanımındaki önceki akışların `channelcount` toplamıyla kanal sırasına çevriliyor (2. akış → 3). 1. akış ve stereo olmayan klipler değişmiyor.
+- **Doğrulama:** Kullanıcı kendi projesinde yeniden kesti: "yazı kalktı, A2'de sadece oyun sesi var". Birim testi eklendi.
+- **Ders:** Canlı testte yalnız klip konumları ve linkler karşılaştırılmıştı; ses içeriği ve Premiere'in timeline'da gösterdiği uyarılar kontrol edilmedi. Yeni sequence üreten işlerde her track'in içeriği kaynakla karşılaştırılmalı.
 
 **Sınanmayanlar**
 

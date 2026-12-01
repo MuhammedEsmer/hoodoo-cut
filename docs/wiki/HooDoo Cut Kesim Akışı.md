@@ -8,7 +8,7 @@ sources:
   - com.hoodoocut/client/js/main.js
   - com.hoodoocut/host/index.jsx
 created: 2026-10-11
-updated: 2026-10-14
+updated: 2026-12-01
 ---
 
 # HooDoo Cut Kesim Akışı
@@ -48,7 +48,8 @@ Silme motoru **Hızlı (yeni sequence)** seçilirse yukarıdaki 2–6. adımlar 
 2. Panel XML'i dönüştürür (`client/js/xmlcut.js`, `cutSequenceXml`):
    - Her track'te klipler kesim karelerinde bölünür; kesilen aralıktaki parçalar atılır.
    - "Sil ve boşlukları kapat"ta parçalar, marker'lar ve süre geri kaydırılır.
-   - Kaynak in/out ve `pproTicks` klibin kendi kare hızına göre hesaplanır.
+   - Kaynak in/out klibin kendi kare hızına göre hesaplanır; `pproTicks` nominal kare süresiyle ilerler (0.9.9.11: kare hızı tam olmayan kayıtta görüntü–ses kayması düzeltildi).
+   - Stereo kliplerde `sourcetrack` akış sırasından kanal sırasına çevrilir (0.9.9.12: iki akışlı kayıtta A2 yanlış kanala gidiyordu).
    - Linkler aynı korunan aralıktaki parçaya yeniden bağlanır; medya tanımı ilk kullanılan parçaya taşınır.
    - Efekt ve anahtar kareler parçalara aynen kopyalanır (XML'de anahtar kare zamanı kaynak karesindedir).
 3. `ACS_importSeqXml` sonucu proje panelindeki "HooDoo Cut" klasörüne içe aktarır ve yeni sequence'i ("<ad> kesilmiş") açar.

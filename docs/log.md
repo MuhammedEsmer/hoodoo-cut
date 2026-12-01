@@ -11,6 +11,14 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-12-01 — Hızlı motor: A2 ses kanalı düzeltildi (CEP 0.9.9.12)
+
+- Kullanıcı 0.9.9.11 ile yeniden kesti: senkron dışı işaretleri kalktı. A2 kliplerindeki "Ch. R (1):L" yazısını sordu.
+- Hata: iki stereo akışlı kayıtta (mikrofon + oyun) yeni sequence'in A2'si mikrofonun sağ kanalı + oyunun sol kanalı olarak geliyordu. Premiere `sourcetrack` sırasını dışa akış, içe kanal olarak yorumluyor.
+- `xmlcut.js`: stereo kliplerde akış sırası kanal sırasına çevriliyor. Ayrıntı: [[reports/2026-11-30-razor-olcum#Düzeltme: A2'de yanlış ses kanalı (CEP 0.9.9.12, 2026-12-01)|düzeltme]].
+- Kullanıcı kendi projesinde doğruladı: "yazı kalktı, a2 de sadece oyun sesi var". Testler 165 PASS.
+- 0.9.9.9–0.9.9.11 ile üretilmiş "kesilmiş" sequence'lerin A2'si yanlış; yeniden kesilmeli.
+
 ## 2026-12-01 — Hızlı motor: senkron dışı işaretleri düzeltildi (CEP 0.9.9.11)
 
 - Kullanıcı Hızlı motoru kendi projesinde denedi (EP 7, 55 dk 41 sn, 416 kesim, kesim 3.7 sn). Yeni sequence'te her parçada kırmızı senkron dışı işareti çıktı; "bu önemli mi?" diye sordu.
