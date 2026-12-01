@@ -72,6 +72,11 @@
         return false;
     }
     function isItem(n) { return n.tag === 'clipitem' || n.tag === 'generatoritem'; }
+    /* <rate> öğesinden bir karenin tick süresi (254016000000 tick = 1 sn; ntsc: 1001/1000 uzun). */
+    function frameTicks(rate) {
+        var tb = rate ? num(rate, 'timebase') : null;
+        return tb > 0 ? 254016000000 / tb * (text(rate, 'ntsc') === 'TRUE' ? 1.001 : 1) : null;
+    }
 
     /* xml: sequence XML'i. cuts: [{ start, end }] sn (kare ızgarasında). opts: fps (sequence'in gerçek
      * kare hızı), ripple (boşlukları kapat), name (yeni sequence adı), uuid (yeni kimlik).
@@ -131,9 +136,9 @@
                 var s = num(c, 'start'), e = num(c, 'end'), inF = num(c, 'in'), outF = num(c, 'out');
                 if (!(s >= 0) || !(e > s) || inF === null || outF === null) throw new Error('Klip sınırları okunamadı (' + (text(c, 'name') || '?') + ')');
                 if (has(c, 'sequence')) throw new Error('İç içe (nested) sequence desteklenmiyor; Toplu ya da Klasik motoru kullanın');
-                var tIn = num(c, 'pproTicksIn'), tOut = num(c, 'pproTicksOut'), id = attr(c, 'id'), made = 0;
+                var tIn = num(c, 'pproTicksIn'), id = attr(c, 'id'), made = 0;
                 // kaynak karesi / sequence karesi: klibin kare hızı sequence'ten farklıysa 1 değildir
-                var ratio = (outF - inF) / (e - s), tps = tIn !== null && tOut !== null ? (tOut - tIn) / (e - s) : null;
+                var ratio = (outF - inF) / (e - s), ft = frameTicks(kid(c, 'rate') || kid(seq, 'rate'));
                 for (k = 0; k < keep.length && keep[k].s < e; k++) {
                     var ps = Math.max(s, keep[k].s), pe = Math.min(e, keep[k].e);
                     if (pe <= ps) continue;
@@ -142,11 +147,16 @@
                         if (hasEffect(c, 'timeremap')) {
                             throw new Error('Hızı değiştirilmiş klip bölünemiyor (' + (text(c, 'name') || '?') + '); Toplu ya da Klasik motoru kullanın');
                         }
-                        setText(n, 'in', Math.round(inF + (ps - s) * ratio));
-                        setText(n, 'out', Math.round(inF + (pe - s) * ratio));
-                        if (tps !== null) {
-                            setText(n, 'pproTicksIn', Math.round(tIn + (ps - s) * tps));
-                            setText(n, 'pproTicksOut', Math.round(tIn + (pe - s) * tps));
+                        var inN = Math.round(inF + (ps - s) * ratio), outN = Math.round(inF + (pe - s) * ratio);
+                        setText(n, 'in', inN);
+                        setText(n, 'out', outN);
+                        // Premiere içe aktarırken görüntüde kareyi (in / timebase), seste tick'i kullanır. Tick
+                        // gerçek süreden ölçeklenirse kare hızı tam olmayan kayıtta (ör. 60.00024 fps) ikisi
+                        // ayrışır: parçalar "senkron dışı" işaretlenir (saatte 0.86 kare). Bu yüzden tick, klibin
+                        // nominal kare süresiyle ilerletilir: görüntü ve ses aynı kaynak anında başlar.
+                        if (tIn !== null && ft) {
+                            setText(n, 'pproTicksIn', Math.round(tIn + (inN - inF) * ft));
+                            setText(n, 'pproTicksOut', Math.round(tIn + (outN - inF) * ft));
                         }
                     }
                     setText(n, 'start', ps - sh);

@@ -116,7 +116,19 @@ Ayrıntı: [[HooDoo Cut Kesim Akışı#Hızlı motor (0.9.9.9): yeni sequence, r
 
 - Kaynak ve asıl sequence 60.00024 fps; XML timebase 60, yeni sequence tam 60 fps.
 - Parçalar aynı kare numarasında başlar; saniye olarak konum 4 ppm kayar (bir saatin sonunda 14 ms).
-- Her parçanın başında görüntü ve ses aynı kaynak anına oturur.
+- ~~Her parçanın başında görüntü ve ses aynı kaynak anına oturur.~~ **Yanlıştı** (düzeltme 2026-12-01, aşağıda).
+
+## Düzeltme: senkron dışı işaretleri (CEP 0.9.9.11, 2026-12-01)
+
+Kullanıcı 0.9.9.10'u kendi projesinde denedi ("Contained Opolis EP 7", 55 dk 41 sn, 416 kesim, 3.7 sn). Yeni sequence'te her parçada kırmızı senkron dışı işareti vardı (+0.55 … +0.63, ilerledikçe artıyor).
+
+- **Sebep:** Premiere XML'i içe aktarırken görüntüde `<in>` karesini (kare / timebase), seste `pproTicksIn`'i kullanıyor. 0.9.9.9–0.9.9.10 tick'i klibin gerçek süresinden ölçekliyordu. Kare hızı tam olmayan kayıtta ikisi ayrışıyor.
+- **Büyüklük:**
+  - Kullanıcının sequence'inde ölçüldü (salt okuma): 1024. saniyede 6.5 ms, 2045. saniyede 13.3 ms (0.80 kare); videonun sonunda yaklaşık 22 ms.
+  - Dünkü test sequence'inde de vardı (3585. saniyede 14.3 ms); dökümde görünüyordu, "raporlama farkı" sanılıp atlandı.
+- **Düzeltme** (`xmlcut.js`): Bölünen parçalarda tick, klibin `<rate>` öğesindeki nominal kare süresiyle ilerletiliyor (`tIn + (in − eski in) × kare tick'i`; ntsc'de 1001/1000). Görüntü ve ses aynı kaynak anında başlıyor.
+  - Bedeli: kesim noktaları kaynakta analizdekinden en fazla ~22 ms (bir saatte) kayar; görüntü ve ses birlikte kaydığı için senkron korunur.
+- **Doğrulama:** Dünkü gerçek XML'de 1905 parçanın hepsinde tick = kare × 4233600000. İki yeni birim testi. **Premiere'de işaretlerin kalktığı henüz görülmedi** (kullanıcının projesi açık; yeniden kesince görülecek).
 
 **Sınanmayanlar**
 

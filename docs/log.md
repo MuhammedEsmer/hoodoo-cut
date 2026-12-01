@@ -11,6 +11,14 @@ updated: 2026-10-11
 
 > Append-only. En yeni girdi en üstte. Eski girdileri silme — bkz. [[CLAUDE]].
 
+## 2026-12-01 — Hızlı motor: senkron dışı işaretleri düzeltildi (CEP 0.9.9.11)
+
+- Kullanıcı Hızlı motoru kendi projesinde denedi (EP 7, 55 dk 41 sn, 416 kesim, kesim 3.7 sn). Yeni sequence'te her parçada kırmızı senkron dışı işareti çıktı; "bu önemli mi?" diye sordu.
+- Gerçek bir hata: görüntü kareyle, ses tick'le içe alınıyor; kare hızı tam olmayan kayıtta parça başına kare altı kayma oluşuyordu (kullanıcının sequence'inde 2045. saniyede 13.3 ms, sonda ~22 ms). Duyulmaz ama yanlış.
+- Dünkü raporda "görüntü ve ses aynı kaynak anına oturur" yazmıştım; yanlıştı, dökümdeki farkı atlamışım. Rapor düzeltildi: [[reports/2026-11-30-razor-olcum#Düzeltme: senkron dışı işaretleri (CEP 0.9.9.11, 2026-12-01)|düzeltme]].
+- `xmlcut.js`: bölünen parçalarda tick nominal kare süresiyle ilerliyor. Testler 164 PASS (2 yeni).
+- Premiere'de işaretlerin kalktığı kullanıcının yeniden kesmesiyle doğrulanacak.
+
 ## 2026-11-30 — Hızlı motor varsayılan (CEP 0.9.9.10)
 
 - Kullanıcı: "evet varsayılan yap". Silme motoru listesinde "Hızlı (yeni sequence)" artık ilk ve seçili; Toplu ve Klasik seçenek olarak duruyor.

@@ -17,9 +17,9 @@ function clip(id, kind, s, e, inF, opts = {}) {
     const link = (ref, media, track, idx) => `<link><linkclipref>${ref}</linkclipref><mediatype>${media}</mediatype>` +
         `<trackindex>${track}</trackindex><clipindex>${idx}</clipindex></link>`;
     return `<clipitem id="${id}"><name>kayit.mp4</name><duration>36000</duration>` +
-        `<rate><timebase>${opts.rate || 60}</timebase></rate><start>${s}</start><end>${e}</end>` +
+        `<rate><timebase>${opts.rate || 60}</timebase>${opts.ntsc ? '<ntsc>TRUE</ntsc>' : ''}</rate><start>${s}</start><end>${e}</end>` +
         `<in>${inF}</in><out>${opts.out !== undefined ? opts.out : inF + (e - s)}</out>` +
-        `<pproTicksIn>${inF * TPF}</pproTicksIn><pproTicksOut>${(inF + (e - s)) * TPF}</pproTicksOut>` +
+        `<pproTicksIn>${inF * TPF}</pproTicksIn><pproTicksOut>${opts.tOut !== undefined ? opts.tOut : (inF + (e - s)) * TPF}</pproTicksOut>` +
         (opts.fileDef ? '<file id="file-1"><name>kayit.mp4</name><pathurl>file://x/kayit.mp4</pathurl></file>' : '<file id="file-1"/>') +
         (opts.filter || '') +
         (opts.links || []).map(l => link(...l)).join('') +
@@ -111,6 +111,23 @@ test('a clip whose frame rate differs from the sequence is split in its own fram
     const raw = sequence(clip('v1', 'video', 0, 600, 100, { fileDef: true, rate: 30, out: 400 }), '');
     const [v] = items(X.cutSequenceXml(raw, [{ start: 2, end: 4 }], { fps: 60, ripple: true }).xml);
     assert.deepStrictEqual(v.map(c => [c.start, c.end, c.in, c.out]), [[0, 120, 100, 160], [120, 480, 220, 400]]);
+});
+
+test('odd-rate footage (60.00024 fps): piece ticks follow the frame numbers, so video and audio start at the same source time', () => {
+    // Kayıt gerçekte 60.00024 fps: 1200 kare 1200 x 4233583066 tick sürer, XML timebase'i yine 60.
+    // Premiere görüntüde <in> karesini, seste pproTicksIn'i kullanır; ikisi aynı anı göstermeli.
+    const REAL = 4233583066, odd = { tOut: 1200 * REAL };
+    const raw = sequence(clip('v1', 'video', 0, 1200, 0, Object.assign({ fileDef: true }, odd)), clip('a1', 'audio', 0, 1200, 0, odd));
+    const [v, a] = items(X.cutSequenceXml(raw, [{ start: 10, end: 11 }], { fps: 60.00024, ripple: false }).xml);
+    assert.deepStrictEqual(v.map(c => [c.in, c.out]), [[0, 600], [660, 1200]]);
+    v.concat(a).forEach(c => assert.deepStrictEqual([c.tIn, c.tOut], [c.in * TPF, c.out * TPF]));
+});
+
+test('ntsc clips advance ticks by 1001/1000 frames', () => {
+    const raw = sequence(clip('v1', 'video', 0, 600, 0, { fileDef: true, rate: 30, ntsc: true, out: 300, tOut: 300 * 8475667200 }), '');
+    const [v] = items(X.cutSequenceXml(raw, [{ start: 2, end: 4 }], { fps: 60, ripple: true }).xml);
+    assert.deepStrictEqual(v.map(c => [c.in, c.out, c.tIn, c.tOut]),
+        [[0, 60, 0, 60 * 8475667200], [120, 300, 120 * 8475667200, 300 * 8475667200]]);
 });
 
 test('unsupported structures are refused instead of producing a wrong sequence', () => {
